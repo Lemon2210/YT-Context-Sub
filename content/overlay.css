@@ -1,0 +1,198 @@
+/* YT Context Sub — overlay phụ đề và hộp thoại xác nhận STT (bơm vào player YouTube). */
+
+#ytcs-overlay.ytcs-overlay {
+  position: absolute;
+  z-index: 45;
+  pointer-events: none;
+  max-width: 88%;
+  width: max-content;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.1s linear;
+  font-family: "Roboto", "Segoe UI", Arial, sans-serif;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  box-sizing: border-box;
+}
+
+#ytcs-overlay.ytcs-overlay.ytcs-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+#ytcs-overlay.ytcs-pos-bottom {
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+}
+
+#ytcs-overlay.ytcs-pos-top {
+  left: 50%;
+  top: 7%;
+  transform: translateX(-50%);
+}
+
+#ytcs-overlay .ytcs-overlay-box {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding: 6px 16px 7px;
+  border-radius: 8px;
+  background: var(--ytcs-bg, rgba(0, 0, 0, 0.65));
+  color: var(--ytcs-text-color, #ffffff);
+  font-size: var(--ytcs-font-size, 22px);
+  font-weight: 600;
+  line-height: 1.34;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.55);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+#ytcs-overlay .ytcs-original {
+  opacity: 0.86;
+  font-size: 0.78em;
+  font-weight: 500;
+  margin-bottom: 2px;
+}
+
+#ytcs-overlay:not(.ytcs-bilingual) .ytcs-original {
+  display: none;
+}
+
+#ytcs-overlay .ytcs-original[hidden] {
+  display: none !important;
+}
+
+#ytcs-overlay .ytcs-translated {
+  white-space: pre-wrap;
+}
+
+#ytcs-overlay .ytcs-translated.ytcs-pending {
+  font-style: italic;
+  opacity: 0.88;
+}
+
+#ytcs-overlay .ytcs-drag-handle {
+  position: absolute;
+  top: -22px;
+  right: 0;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  background: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+  border: 0;
+  border-radius: 4px;
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 6px;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+  letter-spacing: 1px;
+}
+
+#ytcs-overlay .ytcs-drag-handle:hover,
+#ytcs-overlay .ytcs-drag-handle:focus {
+  opacity: 1;
+}
+
+#ytcs-overlay.ytcs-dragging .ytcs-drag-handle {
+  cursor: grabbing;
+  opacity: 1;
+}
+
+/* Hộp thoại cảnh báo chi phí trước khi dùng Gemini audio (STT fallback). */
+#ytcs-stt-prompt.ytcs-prompt {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.58);
+  pointer-events: auto;
+  font-family: "Roboto", "Segoe UI", Arial, sans-serif;
+  box-sizing: border-box;
+  padding: 16px;
+}
+
+#ytcs-stt-prompt.ytcs-prompt[hidden] {
+  display: none !important;
+}
+
+#ytcs-stt-prompt .ytcs-prompt-card {
+  width: min(540px, 92%);
+  max-height: 90%;
+  overflow: auto;
+  background: #181818;
+  color: #f1f1f1;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+#ytcs-stt-prompt .ytcs-prompt-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+#ytcs-stt-prompt .ytcs-prompt-desc {
+  margin: 0 0 8px;
+  color: #e2e2e2;
+}
+
+#ytcs-stt-prompt .ytcs-prompt-warning {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 170, 0, 0.14);
+  border: 1px solid rgba(255, 170, 0, 0.38);
+  color: #ffd58a;
+  font-size: 13px;
+}
+
+#ytcs-stt-prompt .ytcs-prompt-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+#ytcs-stt-prompt button {
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 18px;
+  padding: 8px 16px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+#ytcs-stt-prompt .ytcs-btn-primary {
+  background: #ff0033;
+  color: #ffffff;
+}
+
+#ytcs-stt-prompt .ytcs-btn-primary:hover {
+  background: #e6002e;
+}
+
+#ytcs-stt-prompt .ytcs-btn-secondary {
+  background: transparent;
+  color: #e8e8e8;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+#ytcs-stt-prompt .ytcs-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+}

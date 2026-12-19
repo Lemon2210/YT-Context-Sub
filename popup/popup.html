@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YT Context Sub</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <img src="../icons/icon32.png" alt="" class="app-logo" width="32" height="32">
+      <div class="app-titles">
+        <h1>YT Context Sub</h1>
+        <p>Phụ đề YouTube theo ngữ cảnh</p>
+      </div>
+      <span id="modeBadge" class="badge" title="Chế độ dịch đang chọn">Nhanh</span>
+    </header>
+
+    <!-- Trạng thái tab hiện tại + điều khiển chính -->
+    <section class="card state-card" aria-label="Trạng thái video hiện tại">
+      <div class="video-info">
+        <div class="video-title" id="videoTitle">Đang kiểm tra tab…</div>
+        <div class="video-channel" id="videoChannel"></div>
+      </div>
+
+      <div class="status-row">
+        <span id="statusDot" class="dot dot-idle"></span>
+        <span id="statusText" class="status-text">Chưa kết nối</span>
+        <span id="progressText" class="progress-text"></span>
+      </div>
+      <div class="progress" id="progressWrap" hidden><div class="progress-bar" id="progressBar"></div></div>
+
+      <div id="bannerFallback" class="banner banner-warn" role="status" hidden></div>
+      <div id="bannerMessage" class="banner banner-info" role="status" hidden></div>
+      <div id="bannerError" class="banner banner-error" role="alert" hidden></div>
+
+      <div class="controls-row">
+        <label class="switch-label" title="Bật hoặc tắt dịch cho tab YouTube này. Khi tắt, mọi request đang chạy sẽ bị hủy.">
+          <input type="checkbox" id="chkEnabled">
+          <span class="switch" aria-hidden="true"></span>
+          <span>Bật dịch trên tab này</span>
+        </label>
+        <button id="btnStart" class="btn btn-primary" type="button" title="Bắt đầu (hoặc khởi động lại) lấy phụ đề và dịch video đang xem">Dịch video này</button>
+      </div>
+      <label class="check-line small" title="Khi bạn chuyển sang video khác, extension dừng tác vụ cũ và chỉ tự bật lại nếu URL đứng yên ít nhất 1,5 giây. Mặc định tắt để tiết kiệm tài nguyên.">
+        <input type="checkbox" id="chkAutoResume">
+        <span>Tự động dịch khi chuyển video (chỉ khi tab đã bật)</span>
+      </label>
+    </section>
+
+    <!-- API key -->
+    <section class="card" aria-label="Gemini API key">
+      <div class="card-title-row">
+        <h2>Gemini API key</h2>
+        <span id="keyStatus" class="pill pill-muted">Chưa có key</span>
+      </div>
+      <div class="key-row">
+        <input id="inpApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Dán API key từ Google AI Studio" title="API key được lưu cục bộ trong chrome.storage.local, không đồng bộ lên cloud.">
+        <button id="btnToggleKey" class="btn btn-ghost btn-small" type="button" title="Hiện hoặc ẩn API key">Hiện</button>
+      </div>
+      <div class="row-actions">
+        <button id="btnSaveKey" class="btn btn-secondary btn-small" type="button" title="Lưu key vào bộ nhớ cục bộ của extension">Lưu key</button>
+        <span id="keySaved" class="saved-note" aria-live="polite"></span>
+      </div>
+      <p class="hint">Key chỉ lưu trong <code>chrome.storage.local</code> trên máy này và chỉ gửi tới <code>generativelanguage.googleapis.com</code>. Không có key: extension tự dùng Google Translate (không cần key).</p>
+    </section>
+
+    <!-- Chế độ dịch -->
+    <section class="card" aria-label="Chế độ dịch">
+      <h2>Chế độ dịch</h2>
+      <div class="mode-grid" role="radiogroup" aria-label="Chế độ dịch">
+        <label class="mode-option" title="Dịch từng batch nhỏ 10 câu, chỉ dùng vài câu trước làm ngữ cảnh. Ít token, phản hồi nhanh.">
+          <input type="radio" name="mode" value="fast">
+          <div>
+            <strong>Nhanh</strong>
+            <span>Batch nhỏ, ít token, phản hồi nhanh. Phù hợp tin tức, tutorial, vlog.</span>
+          </div>
+        </label>
+        <label class="mode-option" title="Phân tích metadata + 12 câu mẫu để tạo context profile (thể loại, nhân vật, xưng hô), sau đó dịch batch lớn hơn kèm glossary.">
+          <input type="radio" name="mode" value="quality">
+          <div>
+            <strong>Chất lượng cao</strong>
+            <span>Phân tích bối cảnh &amp; nhân vật trước, batch lớn hơn, xưng hô nhất quán hơn. Tốn token hơn.</span>
+          </div>
+        </label>
+      </div>
+    </section>
+
+    <!-- Hiển thị overlay -->
+    <details class="card details" id="detailsDisplay" open>
+      <summary>Hiển thị phụ đề</summary>
+      <div class="card-body">
+        <label class="check-line" title="Tắt để ẩn overlay nhưng vẫn có thể tiếp tục dịch ngầm.">
+          <input type="checkbox" id="chkOverlayVisible">
+          <span>Hiện phụ đề trên video</span>
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Cỡ chữ (<span id="valFontSize">22</span> px)</span>
+            <input type="range" id="rngFontSize" min="14" max="48" step="1" title="Cỡ chữ phụ đề (14–48 px)">
+          </label>
+          <label class="field">
+            <span>Độ mờ nền (<span id="valBgOpacity">65</span>%)</span>
+            <input type="range" id="rngBgOpacity" min="0" max="0.95" step="0.05" title="Độ mờ nền sau phụ đề (0–95%)">
+          </label>
+          <label class="field field-color">
+            <span>Màu chữ</span>
+            <input type="color" id="inpTextColor" title="Màu chữ phụ đề">
+          </label>
+          <label class="field field-color">
+            <span>Màu nền</span>
+            <input type="color" id="inpBgColor" title="Màu nền sau phụ đề">
+          </label>
+          <label class="field">
+            <span>Vị trí</span>
+            <select id="selPosition" title="Vị trí overlay trong player. Chọn Tùy chỉnh sau khi kéo phụ đề.">
+              <option value="bottom">Dưới (mặc định)</option>
+              <option value="top">Trên</option>
+              <option value="custom" disabled>Tùy chỉnh (đã kéo)</option>
+            </select>
+          </label>
+          <label class="field" title="Dương: phụ đề hiện muộn hơn (trễ). Âm: phụ đề hiện sớm hơn. Đơn vị mili-giây.">
+            <span>Offset (ms)</span>
+            <input type="number" id="inpOffset" min="-5000" max="5000" step="50" inputmode="numeric">
+          </label>
+        </div>
+
+        <label class="check-line" title="Bật để hiện cả câu gốc phía trên bản dịch.">
+          <input type="checkbox" id="chkBilingual">
+          <span>Song ngữ (gốc + bản dịch)</span>
+        </label>
+        <label class="check-line" title="Mặc định extension tự tắt caption gốc của YouTube khi bật để tránh chồng chữ. Tick vào đây nếu muốn giữ caption gốc.">
+          <input type="checkbox" id="chkKeepYtCaptions">
+          <span>Giữ caption gốc của YouTube (có thể chồng chữ)</span>
+        </label>
+        <p class="hint">Mẹo: kéo nút <b>⋮⋮</b> trên phụ đề để di chuyển. Thay đổi hiển thị được áp dụng ngay, không cần tải lại video.</p>
+      </div>
+    </details>
+
+    <!-- Glossary & prompt -->
+    <details class="card details" id="detailsGlossary">
+      <summary>Glossary &amp; phong cách dịch</summary>
+      <div class="card-body">
+        <label class="field">
+          <span>Phạm vi áp dụng</span>
+          <select id="selScope" title="Glossary và prompt có thể lưu riêng cho từng kênh hoặc dùng chung toàn cục.">
+            <option value="channel">Kênh hiện tại</option>
+            <option value="global">Toàn cục</option>
+          </select>
+        </label>
+
+        <div class="label-row">
+          <label class="field-label" for="txtPrompt">System prompt tùy chỉnh</label>
+          <button id="btnResetPrompt" class="link-btn" type="button" title="Xóa prompt tùy chỉnh để dùng câu lệnh mặc định">Dùng mặc định</button>
+        </div>
+        <textarea id="txtPrompt" rows="3" placeholder="Để trống để dùng: Dịch tự nhiên, giữ phong cách khẩu ngữ phù hợp bối cảnh video, ưu tiên xưng hô tự nhiên theo quan hệ nhân vật."></textarea>
+
+        <div class="glossary-head">
+          <span>Glossary <span id="glossaryCount" class="pill pill-muted">0/50</span></span>
+          <button id="btnAddTerm" class="btn btn-secondary btn-small" type="button" title="Thêm một cặp nguồn → bản dịch cố định">+ Thêm mục</button>
+        </div>
+        <div id="glossaryRows" class="glossary-rows"></div>
+
+        <div class="row-actions">
+          <button id="btnSaveGlossary" class="btn btn-primary btn-small" type="button" title="Lưu glossary và prompt cho phạm vi đang chọn. Nếu video đang dịch, phiên dịch sẽ khởi động lại.">Lưu glossary &amp; prompt</button>
+          <span id="glossarySaved" class="saved-note" aria-live="polite"></span>
+        </div>
+        <p class="hint">Mục có nhãn “Tự học” do Gemini đề xuất sau mỗi batch và lưu theo kênh. Bạn có thể sửa/xóa tùy ý. Glossary hiệu lực tối đa 50 mục; mục của kênh được ưu tiên hơn toàn cục.</p>
+      </div>
+    </details>
+
+    <!-- Nâng cao -->
+    <details class="card details" id="detailsAdvanced">
+      <summary>Nâng cao</summary>
+      <div class="card-body">
+        <label class="field">
+          <span>Model Gemini</span>
+          <input id="inpModel" type="text" spellcheck="false" autocomplete="off" placeholder="gemini-2.5-flash" title="Tên model Gemini dùng cho generateContent, ví dụ gemini-2.5-flash">
+        </label>
+        <div class="row-actions">
+          <button id="btnSaveModel" class="btn btn-secondary btn-small" type="button">Lưu model</button>
+          <button id="btnClearCache" class="btn btn-ghost btn-small" type="button" title="Xóa bản dịch đã cache của video hiện tại để dịch lại từ đầu">Xóa cache video này</button>
+          <span id="advancedSaved" class="saved-note" aria-live="polite"></span>
+        </div>
+        <p class="hint">Cache lưu tối đa 20 video gần nhất (LRU) trong <code>chrome.storage.local</code>. Đổi key hoặc xóa cache nếu muốn dịch lại bằng Gemini.</p>
+      </div>
+    </details>
+
+    <p class="footer-note">Chỉ hoạt động trên youtube.com • MV3 • Không tự chạy khi chưa bật.</p>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
