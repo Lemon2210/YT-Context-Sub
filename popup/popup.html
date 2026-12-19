@@ -177,13 +177,14 @@
       <div class="card-body">
         <label class="field">
           <span>Model Gemini</span>
-          <input id="inpModel" type="text" spellcheck="false" autocomplete="off" placeholder="gemini-2.5-flash" title="Tên model Gemini dùng cho generateContent, ví dụ gemini-2.5-flash">
+          <input id="inpModel" type="text" spellcheck="false" autocomplete="off" placeholder="gemini-3.5-flash-lite" title="Tên model Gemini dùng cho generateContent. Để trống để dùng mặc định gemini-3.5-flash-lite; tên cũ như gemini-2.5-flash sẽ tự chuyển về mặc định.">
         </label>
         <div class="row-actions">
           <button id="btnSaveModel" class="btn btn-secondary btn-small" type="button">Lưu model</button>
           <button id="btnClearCache" class="btn btn-ghost btn-small" type="button" title="Xóa bản dịch đã cache của video hiện tại để dịch lại từ đầu">Xóa cache video này</button>
           <span id="advancedSaved" class="saved-note" aria-live="polite"></span>
         </div>
+        <p class="hint">Mặc định <code>gemini-3.5-flash-lite</code> (dòng model mới được Google khuyến nghị). Nếu gặp lỗi 404 “không tìm thấy model”, xóa trống ô này rồi bấm <b>Lưu model</b> để quay về mặc định. Tên cũ như <code>gemini-2.5-flash</code> đã ngừng hỗ trợ với project mới và được tự chuyển về model mặc định.</p>
         <p class="hint">Cache lưu tối đa 20 video gần nhất (LRU) trong <code>chrome.storage.local</code>. Đổi key hoặc xóa cache nếu muốn dịch lại bằng Gemini.</p>
       </div>
     </details>

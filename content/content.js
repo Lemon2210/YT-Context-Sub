@@ -73,7 +73,7 @@
     const offsetMs = Number(d.offsetMs);
     return {
       apiKey: typeof src.apiKey === 'string' ? src.apiKey.trim() : '',
-      model: typeof src.model === 'string' && src.model.trim() ? src.model.trim() : 'gemini-2.5-flash',
+      model: typeof src.model === 'string' && src.model.trim() ? src.model.trim() : 'gemini-3.5-flash-lite',
       mode: src.mode === 'quality' ? 'quality' : 'fast',
       autoResume: Boolean(src.autoResume),
       display: {
@@ -1327,6 +1327,7 @@
     const base = message || 'Không nghe & dịch được audio';
     if (code === 'QUOTA') return `Gemini hết quota nên không thể nghe & dịch audio. ${base}`;
     if (code === 'AUTH') return `Gemini API key không hợp lệ hoặc bị từ chối. ${base}`;
+    if (code === 'MODEL_NOT_FOUND') return `Không tìm thấy model Gemini đã chọn. Mở Nâng cao → Model Gemini, xóa trống để dùng mặc định rồi bấm Lưu model. Chi tiết: ${base}`;
     if (code === 'NO_API_KEY') return base;
     return base;
   }

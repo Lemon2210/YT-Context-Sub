@@ -101,10 +101,11 @@ yt-context-sub/
 ### Lấy Gemini API key (miễn phí)
 1. Truy cập **Google AI Studio**: <https://aistudio.google.com/app/apikey>.
 2. Đăng nhập tài khoản Google → bấm **Create API key** → chọn/tạo project.
-3. Sao chép key (dạng `AIza...`).
+3. Sao chép key (dạng `AIza...`). Key gắn với project đang chọn trong AI Studio; khi tạo key ở AI Studio, API **Generative Language** của project đó được bật sẵn.
 4. Mở popup YT Context Sub → dán vào ô **Gemini API key** → bấm **Lưu key**.
    - Nút **Hiện/Ẩn** chỉ đổi cách hiển thị key trong popup.
    - Không có key vẫn dùng được ở mức cơ bản nhờ Google Translate (không áp dụng cho STT).
+   - Model mặc định là `gemini-3.5-flash-lite` (dòng model mới được Google khuyến nghị); có thể đổi ở **Nâng cao → Model Gemini**. Các tên cũ như `gemini-2.5-flash` đã ngừng hỗ trợ với project mới và được tự chuyển về model mặc định.
 
 ---
 
@@ -136,7 +137,7 @@ yt-context-sub/
 | | System prompt tùy chỉnh | Để trống dùng câu lệnh mặc định; nút **Dùng mặc định** xóa prompt tùy chỉnh. |
 | | Glossary | Mỗi dòng gồm Nguồn → Bản dịch, loại (Thuật ngữ / Tên riêng / Xưng hô). Mục “Tự học” do Gemini đề xuất; sửa/xóa để thành mục của bạn. |
 | | Lưu glossary & prompt | Nếu video đang dịch, phiên dịch tự khởi động lại để áp dụng ngay. |
-| Nâng cao | Model Gemini | Mặc định `gemini-2.5-flash`; đổi model cũng làm mới cooldown và khởi động lại phiên đang chạy. |
+| Nâng cao | Model Gemini | Mặc định `gemini-3.5-flash-lite`; để trống khi lưu cũng quay về mặc định. Tên model cũ (`gemini-2.5-flash`, `gemini-2.0-flash`, `gemini-1.5-flash`…) tự chuyển về model mặc định. Đổi model làm mới cooldown và khởi động lại phiên đang chạy. |
 | | Xóa cache video này | Xóa bản dịch đã cache của video hiện tại; nếu đang bật sẽ dịch lại từ đầu. |
 
 ### Khi video không có phụ đề (STT fallback)
@@ -153,7 +154,7 @@ yt-context-sub/
 2. **Content script** lấy metadata video, nhờ background đọc player response (MAIN world), tải caption (background có host permission, fallback fetch trực tiếp cùng origin), hiển thị overlay, rồi gửi từng batch câu chưa dịch tới background theo cửa sổ quanh vị trí phát.
 3. **Service worker** xếp hàng job (tối đa 2 chạy đồng thời), đọc cài đặt mới nhất, kiểm tra cache, gọi Gemini (kèm previous context, glossary, profile nếu ở chế độ Chất lượng cao, prompt tùy chỉnh), học glossary, ghi cache; nếu Gemini lỗi thì fallback Google Translate.
 4. **Scheduler trong content:** nếu cửa sổ gần (từ vị trí hiện tại đến hết batch kế tiếp) còn câu thiếu thì bắt đầu batch từ câu thiếu đầu tiên; nếu đã đủ thì chỉ prefetch xa hơn khi tích được ít nhất nửa batch câu mới. Lỗi batch được thử lại 2 lần; hết lượt mới báo lỗi và tự thử lại khi vị trí phát tiến gần batch lỗi.
-5. **Fallback & cooldown:** lỗi Gemini được phân loại (`quota`, `auth`, `network`, khác) và đặt cooldown trong bộ nhớ service worker (quota ~15s, auth ~3–5 phút, network ~10s; tôn trọng `Retry-After` nếu có). Batch đó vẫn được dịch bằng Google Translate để không gián đoạn trải nghiệm. Khi bạn đổi API key hoặc model, cooldown được xóa để thử Gemini ngay.
+5. **Fallback & cooldown:** lỗi Gemini được phân loại (`quota`, `auth`, `model`, `network`, khác) và đặt cooldown trong bộ nhớ service worker (quota ~15s, auth ~3–5 phút, model ~5 phút, network ~10s; tôn trọng `Retry-After` nếu có). Batch đó vẫn được dịch bằng Google Translate để không gián đoạn trải nghiệm. Khi bạn đổi API key hoặc model, cooldown được xóa để thử Gemini ngay. Lỗi `model` (`MODEL_NOT_FOUND`/404) hiện rõ trên banner popup kèm gợi ý sửa trong Nâng cao; request body gửi Gemini được tối giản tham số với dòng Gemini 3 trở lên (không gửi `temperature`/`thinkingBudget`) để tránh lỗi 400 do khác biệt `generationConfig`.
 
 ### Hợp đồng message giữa content và background
 | Message | Mục đích |
@@ -172,10 +173,11 @@ yt-context-sub/
 
 ## 6. Giới hạn đã biết & lưu ý
 
-- **Chưa được kiểm thử thực tế trên trình duyệt/YouTube** trong môi trường phát triển (không có trình duyệt và trang YouTube thật). Đã kiểm tra tĩnh: cú pháp toàn bộ JS (`node --check`), JSON manifest, đối chiếu id HTML với popup JS, và unit test cho các hàm thuần (chuẩn hóa cài đặt, glossary, cache key, parser JSON, parser caption json3, chọn track, fallback Google Translate với fetch giả lập). Hãy kiểm thử thủ công theo checklist ở mục 7.
+- **Chưa được kiểm thử thực tế trên trình duyệt/YouTube** trong môi trường phát triển (không có trình duyệt và trang YouTube thật). Đã kiểm tra tĩnh: cú pháp toàn bộ JS (`node --check`), JSON manifest, đối chiếu id HTML với popup JS, và unit test cho các hàm thuần (chuẩn hóa cài đặt, chuẩn hóa tên model cũ/mới, `generationConfig` theo dòng model, phân loại lỗi HTTP Gemini với fetch giả lập, glossary, cache key, parser JSON, parser caption json3, chọn track, fallback Google Translate với fetch giả lập). Hãy kiểm thử thủ công theo checklist ở mục 7.
 - **STT cần chia sẻ âm thanh tab:** phụ thuộc hộp thoại chia sẻ của trình duyệt (một số phiên bản chỉ cho chia sẻ âm thanh khi chia sẻ toàn màn hình/tab). Chất lượng phụ thuộc tốc độ Gemini, có độ trễ ~30 giây/đoạn, tốn token đáng kể (đặc biệt video dài), không có fallback Google Translate và không có tính năng bỏ qua quảng cáo.
 - **Google Translate không chính thức:** endpoint `translate.googleapis.com` miễn phí, không cần key, có thể bị giới hạn tần suất (HTTP 429) hoặc thay đổi. Trong môi trường phát triển, endpoint này trả về 429 nên định dạng gộp nhiều câu bằng `\n` chưa được xác minh thực tế; code có kiểm tra số dòng khớp và tự động dịch lại từng câu nếu lệch.
 - **Gemini miễn phí có giới hạn quota** theo phút/ngày; khi hết quota extension tự chuyển sang Google Translate và tự thử lại Gemini sau cooldown (cooldown lưu trong bộ nhớ service worker nên có thể mất khi trình duyệt ngủ service worker).
+- **Tên model Gemini thay đổi theo thời gian:** mặc định hiện tại là `gemini-3.5-flash-lite` (12/2026). Google có thể ngừng hoặc đổi tên model; khi đó có thể nhập tên model mới trong **Nâng cao → Model Gemini**. Extension gửi cấu hình tối thiểu (`maxOutputTokens`, `responseMimeType`) cho dòng Gemini 3 trở lên để hạn chế lỗi khi API thay đổi tham số.
 - **YouTube có thể thay đổi cấu trúc:** việc đọc player response, tên nút caption (`.ytp-subtitles-button`), DOM tiêu đề/kênh đều dựa trên giao diện hiện tại và có thể hỏng nếu YouTube cập nhật lớn. Khi đó popup sẽ báo lỗi hoặc chuyển sang luồng STT.
 - **Phạm vi trang:** chỉ `youtube.com` (bao gồm `www`, `m`, `music`… nếu có content script match). Không chạy trên `youtu.be`, trang nhúng ngoài youtube.com hay YouTube Kids.
 - **API key lưu cục bộ dạng văn bản** trong `chrome.storage.local` (không mã hóa) — không dùng chung máy với người lạ hoặc dùng key có hạn mức quan trọng.
@@ -209,10 +211,10 @@ yt-context-sub/
 | --- | --- |
 | Popup báo “Extension chưa chạy trên tab này” | Tải lại trang YouTube (F5). Sau khi reload extension trong trang quản lý tiện ích, luôn tải lại tab YouTube trước khi mở popup. |
 | Popup báo “Trang YouTube không phản hồi” | Tải lại trang (F5); nếu vẫn lỗi, kiểm tra tab có đúng là youtube.com và extension đang bật. |
-| Luôn bị fallback Google Translate | Kiểm tra key còn đúng, quota Google AI Studio còn hạn mức, model hợp lệ; xem banner lý do trong popup. |
+| Luôn bị fallback Google Translate | Đọc banner lý do trong popup: `quota` (hết hạn mức), `auth` (key/ quyền truy cập bị từ chối — kiểm tra key đúng project đã bật Generative Language API), `model` (model không tồn tại/đã ngừng — xóa trống model trong Nâng cao rồi Lưu), `network` (kết nối tạm lỗi). |
 | Không thấy overlay | Kiểm tra “Hiện phụ đề trên video”, video có caption chưa / trạng thái popup; thử cuộn tới thời điểm có câu phụ đề. |
 | Phụ đề hiện lệch | Chỉnh Offset (ms) trong mục Hiển thị phụ đề. |
-| Gemini báo lỗi 404 model | Đổi model trong Nâng cao sang model đang được hỗ trợ (mặc định `gemini-2.5-flash`). |
+| Gemini báo lỗi 404 “không tìm thấy model” | Nguyên nhân thường gặp: model đã ngừng hỗ trợ với project mới (vd `gemini-2.5-flash` bị deprecated từ 01/12/2026), hoặc gõ sai tên model. Cách xử lý: mở **Nâng cao → Model Gemini**, xóa trống ô model rồi bấm **Lưu model** (extension tự dùng `gemini-3.5-flash-lite`); tên cũ cũng được tự chuyển về mặc định. Nếu vẫn 404, kiểm tra key thuộc đúng project đã bật Generative Language API và thử model khác đang được hỗ trợ. |
 | Google Translate 429 | Chờ ít phút rồi thử lại, hoặc dùng Gemini key hợp lệ. |
 
 ---

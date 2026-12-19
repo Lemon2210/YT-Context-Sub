@@ -138,6 +138,7 @@ function setGeminiCooldown(apiKey, model, reason, err) {
   let ms = 0;
   if (reason === 'quota') ms = Math.min(120000, Math.max(retryAfter || 15000, 5000));
   else if (reason === 'auth') ms = Math.min(300000, Math.max(retryAfter || 180000, 30000));
+  else if (reason === 'model') ms = Math.min(300000, Math.max(retryAfter || 300000, 30000));
   else if (reason === 'network') ms = Math.min(60000, Math.max(retryAfter || 10000, 3000));
   if (ms > 0) {
     geminiCooldowns.set(cooldownKey(apiKey, model), { until: Date.now() + ms, reason });
@@ -151,7 +152,8 @@ function clearGeminiCooldown(apiKey, model) {
 /** Phân loại lỗi Gemini thành lý do fallback hiển thị ở popup. */
 function reasonForGeminiError(err) {
   if (err?.code === 'QUOTA') return 'quota';
-  if (err?.code === 'AUTH' || err?.code === 'MODEL_NOT_FOUND') return 'auth';
+  if (err?.code === 'AUTH') return 'auth';
+  if (err?.code === 'MODEL_NOT_FOUND') return 'model';
   if (['NETWORK', 'SERVER', 'TIMEOUT', 'RATE_LIMIT'].includes(err?.code)) return 'network';
   return 'error';
 }
@@ -503,7 +505,7 @@ async function performTranslation(req, signal) {
         } catch (err) {
           if (isAbortError(err) || signal?.aborted) throw err;
           const reason = reasonForGeminiError(err);
-          if (reason === 'quota' || reason === 'auth' || reason === 'network') {
+          if (reason === 'quota' || reason === 'auth' || reason === 'model' || reason === 'network') {
             geminiReason = reason;
             setGeminiCooldown(apiKey, cfg.model, reason, err);
           } else {
@@ -588,9 +590,11 @@ async function performTranslation(req, signal) {
         ? 'hết quota'
         : fallbackReason === 'auth'
           ? 'API key không hợp lệ'
-          : fallbackReason === 'network'
-            ? 'lỗi kết nối'
-            : 'gặp lỗi tạm thời';
+          : fallbackReason === 'model'
+            ? 'không tìm thấy model'
+            : fallbackReason === 'network'
+              ? 'lỗi kết nối'
+              : 'gặp lỗi tạm thời';
     throw new AppError(
       `Không dịch được: Gemini ${geminiLabel}; Google Translate: ${err?.message || 'lỗi không rõ'}`,
       { code: err?.code || 'ALL_FAILED', status: err?.status || 0, retryAfterMs: err?.retryAfterMs || 0 }
@@ -663,12 +667,21 @@ async function handleTranscribeAudio(message, sender) {
     }
     const cooldown = getActiveCooldown(apiKey, model);
     if (cooldown) {
-      const err = new AppError(
-        cooldown.reason === 'quota'
-          ? 'Gemini đang tạm nghỉ vì hết quota. Vui lòng thử lại sau ít phút hoặc đổi API key.'
-          : 'Gemini đang tạm nghỉ vì lỗi gần đây. Vui lòng thử lại sau ít phút hoặc đổi API key.',
-        { code: cooldown.reason === 'quota' ? 'QUOTA' : 'GEMINI_COOLDOWN' }
-      );
+      const cooldownMessage = cooldown.reason === 'quota'
+        ? 'Gemini đang tạm nghỉ vì hết quota. Vui lòng thử lại sau ít phút hoặc đổi API key.'
+        : cooldown.reason === 'auth'
+          ? 'Gemini API key không hợp lệ hoặc bị từ chối. Kiểm tra lại key trong popup.'
+          : cooldown.reason === 'model'
+            ? `Không tìm thấy model Gemini "${model}". Đổi model trong Nâng cao → Model Gemini (mặc định ${GEMINI_MODEL}) rồi thử lại.`
+            : 'Gemini đang tạm nghỉ vì lỗi gần đây. Vui lòng thử lại sau ít phút hoặc đổi API key.';
+      const cooldownCode = cooldown.reason === 'quota'
+        ? 'QUOTA'
+        : cooldown.reason === 'auth'
+          ? 'AUTH'
+          : cooldown.reason === 'model'
+            ? 'MODEL_NOT_FOUND'
+            : 'GEMINI_COOLDOWN';
+      const err = new AppError(cooldownMessage, { code: cooldownCode });
       err.fallbackReason = cooldown.reason;
       throw err;
     }

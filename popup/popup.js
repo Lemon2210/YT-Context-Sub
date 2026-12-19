@@ -11,6 +11,7 @@ import {
   MAX_GLOSSARY_PER_SCOPE,
   MODE_CONFIG,
   STORAGE_KEYS,
+  normalizeModelName,
   normalizeSettings,
   sanitizeGlossaryArray,
   truncate
@@ -306,9 +307,12 @@ function applyState(state) {
     $('progressBar').style.width = '0%';
   }
 
-  const fbText = enabled && state.fallbackReason
+  let fbText = enabled && state.fallbackReason
     ? (FALLBACK_TEXT[state.fallbackReason] || FALLBACK_TEXT.error)
     : '';
+  if (enabled && state.fallbackReason === 'model') {
+    fbText = `${FALLBACK_TEXT.model}. Mở Nâng cao → Model Gemini, xóa trống (hoặc nhập model hợp lệ) rồi bấm Lưu model.`;
+  }
   showBanner('bannerFallback', fbText);
 
   const errText = enabled && state.error && state.error.message ? state.error.message : '';
@@ -482,11 +486,12 @@ function toggleKeyVisibility() {
 }
 
 async function saveModel() {
-  const model = $('inpModel').value.trim() || GEMINI_MODEL;
+  // Chuẩn hóa tên model: bỏ tiền tố "models/", map model cũ đã ngừng (vd gemini-2.5-flash) về mặc định.
+  const model = normalizeModelName($('inpModel').value);
   const changed = model !== settings.model;
-  $('inpModel').value = model;
   try {
     if (changed) await updateSettings((draft) => { draft.model = model; });
+    $('inpModel').value = settings.model || GEMINI_MODEL;
     showNote('advancedSaved', 'Đã lưu model.');
   } catch (err) {
     showNote('advancedSaved', '');
